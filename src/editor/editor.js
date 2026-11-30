@@ -681,13 +681,13 @@ function settingsPanel() {
 // ---- Mode jeu ----
 function gameText(st) {
   if (!st?.active) return "Inactif : aucun jeu détecté.";
-  return `Actif : ${st.game}. Le fond d'écran est ${st.close ? "fermé" : "en fond uni"} jusqu'à la fin du jeu.`;
+  return `Actif : ${st.game}. ${st.close ? "Le fond d'écran est fermé" : "La vidéo de fond est coupée"} jusqu'à la fin du jeu.`;
 }
 
 function gameModePanel() {
   const defs = [
     { key: "enabled", label: "Activer le mode jeu", type: "toggle" },
-    { key: "action", label: "Pendant un jeu", type: "select", choices: [["solid", "Fond uni (briques et vidéo arrêtées)"], ["close", "Fermer le fond d'écran (libère aussi la mémoire)"]], showIf: (g) => g.enabled },
+    { key: "action", label: "Pendant un jeu", type: "select", choices: [["solid", "Couper la vidéo de fond (les briques restent actives)"], ["close", "Fermer le fond d'écran (libère aussi la mémoire)"]], showIf: (g) => g.enabled },
     { key: "fullscreen", label: "Aussi pour toute application en plein écran (vidéos, présentations…)", type: "toggle", showIf: (g) => g.enabled },
     {
       key: "extra",
@@ -698,7 +698,7 @@ function gameModePanel() {
     },
   ];
   return [
-    el("p", { class: "muted small" }, "Quand un jeu tourne, le fond d'écran s'efface pour lui laisser le processeur et la carte graphique. Les jeux Steam, Epic et des principaux lanceurs sont reconnus automatiquement, ainsi que les jeux en plein écran exclusif."),
+    el("p", { class: "muted small" }, "Quand un jeu tourne, la vidéo de fond est remplacée par son dégradé pour laisser la carte graphique au jeu. Les jeux Steam, Epic et des principaux lanceurs sont reconnus automatiquement, ainsi que les jeux en plein écran exclusif."),
     form(defs, () => S.cfg.settings.gameMode, { key: "game" }),
     el("p", { class: "small game-status" }, gameText(S.game)),
   ];

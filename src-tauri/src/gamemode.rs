@@ -1,5 +1,5 @@
-//! Mode jeu : quand un jeu tourne, le fond d'écran passe en fond uni (briques et vidéo arrêtées)
-//! ou est fermé, pour laisser le processeur, la carte graphique et la mémoire au jeu.
+//! Mode jeu : quand un jeu tourne, la vidéo de fond est coupée (les briques restent actives)
+//! ou le fond d'écran est fermé, pour laisser la carte graphique (et la mémoire) au jeu.
 //!
 //! Un jeu est reconnu :
 //! * à son exécutable, situé dans une bibliothèque Steam, un dossier de jeu Epic ou un dossier
@@ -37,7 +37,7 @@ const NOT_GAME_DIRS: &[&str] = &["\\launcher\\", "\\epic online services\\"];
 pub struct Settings {
     pub enabled: bool,
     pub fullscreen: bool,
-    /// Fermer les fenêtres du fond (au lieu d'un fond uni).
+    /// Fermer les fenêtres du fond (au lieu de seulement couper la vidéo).
     pub close: bool,
     /// Noms d'exécutables ajoutés par l'utilisateur (en minuscules, avec .exe).
     pub extra: Vec<String>,

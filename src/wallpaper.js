@@ -3,40 +3,37 @@ import "./styles/widgets.css";
 import { api } from "./api.js";
 import { Board } from "./board.js";
 import { layoutForScreen, normalize } from "./model.js";
+import { isVideoBackground } from "./themes.js";
 
 const root = document.getElementById("board");
 let board = new Board(root);
 let layout = null;
-let gaming = false; // mode jeu : fond uni, briques et vidéo arrêtées
+let gaming = false; // mode jeu : vidéo de fond coupée, briques actives
 
 // Nom de l'écran affiché (transmis par le backend) : choisit la disposition.
 const screenName = new URLSearchParams(location.search).get("name") || "";
 
-/** Couleur du fond uni en mode jeu : la couleur de fond, ou la plus sombre du dégradé. */
-function solidColor(l) {
-  const b = l?.background || {};
-  return b.type === "color" ? b.color : b.to || b.color || "#000";
+/** Disposition affichée en mode jeu : la vidéo est remplacée par son dégradé de repli. */
+function withoutVideo(l) {
+  if (!isVideoBackground(l.background)) return l;
+  return { ...l, background: { ...l.background, type: "gradient" } };
+}
+
+function draw() {
+  if (layout) board.render(gaming ? withoutVideo(layout) : layout);
 }
 
 function show(cfg) {
   layout = layoutForScreen(normalize(cfg), screenName);
-  if (gaming) root.style.background = solidColor(layout);
-  else if (layout) board.render(layout);
+  draw();
 }
 
-/** Mode jeu : on détruit tout (minuteries, vidéo, requêtes) et on ne garde qu'une couleur. */
+/** Mode jeu : seule la vidéo de fond (décodage, carte graphique) est arrêtée ; les briques continuent. */
 function setGameMode(st) {
   const on = !!st?.active && !st.close; // « fermer » : le backend retire la fenêtre elle-même
   if (on === gaming) return;
   gaming = on;
-  if (on) {
-    board.destroy();
-    root.style.background = solidColor(layout);
-  } else {
-    root.style.background = "";
-    board = new Board(root);
-    if (layout) board.render(layout);
-  }
+  draw();
 }
 
 async function start() {

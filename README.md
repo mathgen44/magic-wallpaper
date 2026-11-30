@@ -24,7 +24,7 @@ WebView2 est déjà présent sur Windows 10 (à jour) et 11 ; sinon l'installeur
 ## Utilisation
 
 - **Icône de la zone de notification** : clic gauche = éditeur ; clic droit = pause, recharger, quitter.
-- **Mode jeu** : quand un jeu tourne, le fond d'écran passe en **fond uni** (briques, vidéo et minuteries arrêtées) ou, au choix, est **fermé** (libère aussi la mémoire) ; il revient une dizaine de secondes après la fermeture du jeu. Sont reconnus : les jeux des bibliothèques Steam et Epic, ceux installés par GOG, Xbox, Riot, Ubisoft, EA ou Battle.net, les jeux en plein écran exclusif, et les exécutables ajoutés dans *Réglages → Mode jeu → Autres jeux*. En option : toute application en plein écran (vidéos, présentations).
+- **Mode jeu** : quand un jeu tourne, la **vidéo de fond est coupée** et remplacée par son dégradé (les briques restent affichées et à jour) ou, au choix, le fond d'écran est **fermé** (libère aussi la mémoire) ; la vidéo revient une dizaine de secondes après la fermeture du jeu. Sont reconnus : les jeux des bibliothèques Steam et Epic, ceux installés par GOG, Xbox, Riot, Ubisoft, EA ou Battle.net, les jeux en plein écran exclusif, et les exécutables ajoutés dans *Réglages → Mode jeu → Autres jeux*. En option : toute application en plein écran (vidéos, présentations).
 - **Mises à jour** : l'application vérifie sur GitHub, 20 s après le démarrage puis toutes les 12 h, si une version plus récente est publiée. Si c'est le cas, une entrée *Mise à jour disponible* apparaît en tête du menu de la zone de notification et un bouton dans la barre de l'éditeur ; tous deux ouvrent la page de téléchargement. Rien n'est installé automatiquement. Désactivable dans *Réglages → Application* ; *Réglages → À propos → Vérifier maintenant* force une vérification.
 - **Ajouter une brique** : cliquez dessus dans la palette de gauche, ou glissez-la sur l'aperçu.
 - **Dispositions et écrans** : la barre du haut affiche la disposition en cours d'édition et les écrans où elle est affichée — cliquez sur un écran pour l'y activer ou l'en retirer. **+** crée une nouvelle disposition (copie de l'actuelle). Le même réglage existe dans *Réglages → Écrans*.
@@ -117,7 +117,7 @@ src-tauri/src/
   net.rs                     Requêtes JSON (météo, géolocalisation) avec cache
   feeds.rs                   Récupération + analyse RSS/Atom/JSON Feed (feed-rs)
   images.rs                  Listing des dossiers d'images et de vidéos
-  gamemode.rs                Mode jeu (détection des jeux, fond uni ou fermé)
+  gamemode.rs                Mode jeu (détection des jeux, vidéo coupée ou fond fermé)
   updates.rs                 Recherche de mise à jour (dernière release GitHub)
   video_themes.rs            Thèmes vidéo (Vidéos\Magic Wallpaper\<thème>, thèmes fournis)
 ```
