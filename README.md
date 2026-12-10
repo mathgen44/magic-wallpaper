@@ -4,7 +4,7 @@ Fond d'écran dynamique et modulaire pour Windows 10 / 11. On compose son bureau
 
 - Éditeur glisser-déposer : on place, déplace et redimensionne les briques sur une grille aimantée
 - Thèmes prêts à l'emploi (Nuit, Aurore, Forêt, Néon, Graphite, Océan, Terminal, Mustang), entièrement personnalisables : couleurs, transparence, flou, arrondis, police, fond (couleur, dégradé, image, vidéo ou vidéos qui suivent l'heure du jour)
-- Habillage **Mustang** : cartes en fibre de carbone et brique Système en tableau de bord (compte-tours pour le CPU, compteur de vitesse pour le réseau, pression d'huile pour la RAM, carburant pour l'espace disque, températures eau / huile, shift lights, compteur kilométrique) ; le style « Cadrans » de la brique Système est aussi disponible avec les autres thèmes
+- Habillage **Mustang** : cartes en fibre de carbone et brique Système en tableau de bord (compte-tours pour le CPU, compteur de vitesse pour le réseau, pression d'huile pour la RAM, carburant pour l'espace disque, températures eau / huile, shift lights, compteur kilométrique) ; le style « Cadrans » de la brique Système est aussi disponible avec les autres thèmes, et les cadrans se rangent par groupes (grands, moyens, petits) par glisser-déposer
 - Multi-écrans : plusieurs dispositions nommées, chacune affectée à un ou plusieurs écrans (ou aucun fond sur un écran donné)
 - Briques interactives : un clic sur une zone vide du bureau ouvre un article RSS ou pilote la lecture (lecture/pause, suivant, précédent)
 - Léger : application Tauri (Rust + WebView2), installeur de quelques Mo, sans droits administrateur
