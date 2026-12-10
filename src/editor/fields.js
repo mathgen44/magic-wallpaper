@@ -2,6 +2,7 @@
 import { api } from "../api.js";
 import { el } from "../util.js";
 import { searchPlaces } from "../widgets/location.js";
+import { dialGroupsControl } from "./dial-field.js";
 import { launcherControl } from "./launcher-field.js";
 
 let seq = 0;
@@ -18,7 +19,7 @@ export function buildForm(defs, values, onChange) {
   const node = el("div", { class: "form" });
   for (const def of defs) {
     const id = `f${++seq}`;
-    const input = control(def, values[def.key], (v, live = false) => onChange(def.key, v, { live }), id);
+    const input = control(def, values[def.key], (v, live = false) => onChange(def.key, v, { live }), id, values);
     const row = el(
       "div",
       { class: `field field-${def.type}` },
@@ -32,7 +33,7 @@ export function buildForm(defs, values, onChange) {
   const refresh = (vals) => {
     for (const { def, row, input } of rows) {
       row.hidden = def.showIf ? !def.showIf(vals) : false;
-      input.set?.(vals[def.key]);
+      input.set?.(vals[def.key], vals);
     }
   };
   refresh(values);
@@ -49,7 +50,7 @@ function debounce(fn, ms) {
 
 const notFocused = (n) => document.activeElement !== n;
 
-function control(def, value, emit, id) {
+function control(def, value, emit, id, values) {
   switch (def.type) {
     case "toggle": {
       const cb = el("input", { type: "checkbox", id, checked: !!value });
@@ -145,6 +146,8 @@ function control(def, value, emit, id) {
     }
     case "launcher":
       return launcherControl(value, emit, id);
+    case "dialgroups":
+      return dialGroupsControl(def, value, emit, id, values);
     case "location": {
       let cur = value || { mode: "auto" };
       const mode = el("select", { id }, el("option", { value: "auto" }, "Automatique (selon la connexion internet)"), el("option", { value: "city" }, "Choisir une ville…"));

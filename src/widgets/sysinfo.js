@@ -34,6 +34,13 @@ const tempSource = (o) => o.tempSource || "hwinfo";
 
 const fmtTemp = (t) => (t == null ? "—" : `${Math.round(t)} °C`);
 
+/** Tailles des groupes de cadrans : nombre de cadrans par ligne. */
+export const DIAL_SIZES = [
+  ["big", "Grands compteurs", 2],
+  ["medium", "Moyens", 3],
+  ["small", "Petits", 4],
+];
+
 const METRICS = [
   ["cpu", "Processeur"],
   ["cores", "Cœurs (détail)"],
@@ -110,6 +117,17 @@ export default {
     { key: "metrics", label: "Informations affichées", type: "checklist", default: ["cpu", "ram", "disk", "net", "uptime"], choices: METRICS },
     { key: "disks", label: "Disques à afficher", type: "text", default: "", hint: "Ex. : C: D:  — vide = tous", showIf: (o) => (o.metrics || []).includes("disk") },
     { key: "style", label: "Style", type: "select", default: "bars", choices: [["bars", "Barres"], ["rings", "Anneaux"], ["gauges", "Cadrans"], ["minimal", "Texte compact"]], hint: "Avec l'habillage Mustang, les barres et anneaux deviennent des cadrans de tableau de bord." },
+    {
+      key: "dials",
+      label: "Organisation des cadrans",
+      type: "dialgroups",
+      default: [],
+      hint: "Style Cadrans ou habillage Mustang. Glissez les cadrans d'un groupe à l'autre ; chaque groupe forme une ou plusieurs lignes de cadrans de même taille.",
+      catalog: async (api, o) => dialCatalog(await api.systemInfo(), o),
+      auto: autoGroups,
+      sizes: DIAL_SIZES,
+      showIf: (o) => o.style !== "minimal",
+    },
     { key: "history", label: "Courbes d'historique (CPU, réseau)", type: "toggle", default: true, showIf: (o) => o.style !== "minimal" },
     { key: "tempSource", label: "Source des températures", type: "select", default: "hwinfo", choices: [["windows", "Windows seul"], ["hwinfo", "HWiNFO"], ["lhm", "LibreHardwareMonitor"]], hint: "Windows n'expose souvent pas la température du processeur. HWiNFO : activez « Shared Memory Support » dans ses réglages (ou cochez « Report value in Gadget » sur les capteurs voulus).", showIf: (o) => (o.metrics || []).includes("temps") },
     { key: "hwinfoCpu", label: "Capteur CPU dans HWiNFO", type: "text", default: "", hint: "Vide = automatique. Ex. : CPU Package, Core Max, ou « Carte mère > CPU »", showIf: (o) => tempSource(o) === "hwinfo" && (o.metrics || []).includes("temps") },
@@ -123,7 +141,7 @@ export default {
     const pickDisks = (list) => (wanted.length ? list.filter((d) => wanted.includes(d.mount.toUpperCase().replace(/[\\/]+$/, ""))) : list);
     // Habillage Mustang : tableau de bord (sauf en texte compact, gardé pour les petites briques).
     const kind = o.style === "gauges" || (ctx.skin === "mustang" && o.style !== "minimal") ? "gauges" : o.style;
-    if (kind === "gauges") return mountGauges(body, o, ctx, { has, pickDisks });
+    if (kind === "gauges") return mountGauges(body, o, ctx, { has });
     const root = el("div", { class: `sysinfo sys-${kind}` });
     if (o.title) root.append(el("div", { class: "widget-title" }, o.title));
     const grid = el("div", { class: "sys-grid" });
@@ -310,51 +328,121 @@ function poll(o, ctx, step, onError) {
 
 const nf1 = new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 1 });
 const pctShort = (v) => `${Math.round(v)}%`;
+const deg = (t) => (t == null ? "—" : `${Math.round(t)}°`);
+const mountOf = (dk) => dk.mount.replace(/[\\/]+$/, "") || dk.name;
+
+/** Cartes graphiques retenues : on ignore les petites puces intégrées s'il y a une carte dédiée. */
+const gpuList = (d) => {
+  const big = d.gpus.filter((g) => g.vram_total >= 1024 ** 3);
+  return big.length ? big : d.gpus;
+};
+
+/**
+ * Catalogue des cadrans possibles pour cette machine. Chaque cadran a un identifiant stable
+ * (« cpu », « gpu:<nom> », « disk:C: »…) qui sert à les ranger en groupes dans l'éditeur.
+ * `read(d, env)` renvoie [position de l'aiguille 0–1, afficheur, détail, seconde aiguille].
+ */
+export function dialCatalog(d, o) {
+  const has = (k) => (o.metrics || []).includes(k);
+  const gpus = gpuList(d);
+  const short = (g) => (gpus.length > 1 ? " " + g.name.replace(/^(NVIDIA|AMD|Intel\(R\))\s+(GeForce\s+|Radeon\s+)?/i, "") : "");
+  const gpuOf = (dd, name) => dd.gpus.find((x) => x.name === name);
+  const pct100 = { ticks: [0, "", 50, "", 100], red: 0.9 };
+  const list = [];
+  const add = (metric, id, name, spec, read) => has(metric) && list.push({ id, name, metric, spec: { minor: 1, ...spec }, read });
+
+  add("cpu", "cpu", "Processeur", { ticks: [0, 1, 2, 3, 4, 5, 6, 7, 8], red: 0.8125, caption: "×1000 tr/min", label: "CPU" }, (d) => [
+    d.cpu_usage / 100, pctShort(d.cpu_usage), d.cpu_freq_mhz ? `${nf1.format(d.cpu_freq_mhz / 1000)} GHz` : "",
+  ]);
+  add("net", "net", "Réseau", { ticks: NET_TICKS, caption: "octets/s", label: "RÉSEAU", second: true }, (d) => [
+    netPos(d.net_rx), fmtBytes(d.net_rx, true), `↑ ${fmtBytes(d.net_tx, true)}`, netPos(d.net_tx),
+  ]);
+  add("ram", "ram", "Mémoire", { ...pct100, caption: "HUILE", label: "PRESSION" }, (d) => {
+    const r = (d.mem_used / d.mem_total) * 100;
+    return [r / 100, pctShort(r), `${fmtBytes(d.mem_used)} / ${fmtBytes(d.mem_total)}`];
+  });
+  for (const g of gpus) {
+    add("gpu", `gpu:${g.name}`, "GPU" + short(g), { ...pct100, caption: "TURBO", label: "BOOST" }, (d) => {
+      const x = gpuOf(d, g.name);
+      return x ? [(x.usage ?? 0) / 100, x.usage == null ? "—" : pctShort(x.usage), x.fan_rpm ? `${x.fan_rpm} tr/min` : ""] : [0, "—"];
+    });
+    add("vram", `vram:${g.name}`, "VRAM" + short(g), { ...pct100, caption: "VOLTS", label: "CHARGE" }, (d) => {
+      const x = gpuOf(d, g.name);
+      if (!x?.vram_total) return [0, "—"];
+      const used = x.vram_used ?? 0;
+      return [used / x.vram_total, pctShort((used / x.vram_total) * 100), `${fmtBytes(used)} / ${fmtBytes(x.vram_total)}`];
+    });
+  }
+  const temp = { ticks: ["C", "", "", "", "H"], red: tempPos(85), label: "TEMP." };
+  add("temps", "tcpu", "CPU °C", { ...temp, caption: "EAU" }, (d, env) => {
+    const t = env.ext.cpu ?? d.cpu_temp;
+    const why = env.src === "windows" ? "indisponible" : env.src === "hwinfo" && !env.ext.source ? "HWiNFO introuvable" : "";
+    return [tempPos(t), deg(t), t == null ? why : ""];
+  });
+  add("temps", "tgpu", "GPU °C", { ...temp, caption: "HUILE" }, (d, env) => {
+    const g = gpus[0] && gpuOf(d, gpus[0].name);
+    const t = env.src === "hwinfo" ? env.ext.gpu ?? g?.temp : g?.temp ?? env.ext.gpu;
+    return [tempPos(t), deg(t)];
+  });
+  const wanted = (o.disks || "").toUpperCase().split(/[\s,;]+/).map((x) => x.replace(/[\\/]+$/, "")).filter(Boolean);
+  for (const dk of d.disks) {
+    const m = mountOf(dk);
+    if (wanted.length && !wanted.includes(m.toUpperCase())) continue;
+    add("disk", `disk:${m}`, `Disque ${m}`, { ticks: ["E", "", "½", "", "F"], redLow: 0.1, caption: "ESSENCE", label: "CARBURANT" }, (d) => {
+      const x = d.disks.find((y) => mountOf(y) === m);
+      if (!x) return [0, "—"];
+      const free = x.total - x.used;
+      return [free / x.total, pctShort((free / x.total) * 100), `${fmtBytes(free)} libres`];
+    });
+  }
+  return list;
+}
+
+/** Groupes par défaut : CPU et réseau en grands compteurs, le reste en petits. */
+export function autoGroups(catalog) {
+  const top = catalog.filter((c) => c.id === "cpu" || c.id === "net").map((c) => c.id);
+  const rest = catalog.filter((c) => !top.includes(c.id)).map((c) => c.id);
+  return [top.length && { size: "big", items: top }, rest.length && { size: "small", items: rest }].filter(Boolean);
+}
 
 /**
  * Rendu « tableau de bord » : compte-tours (CPU), compteur de vitesse (réseau),
  * pression d'huile (RAM), carburant (espace libre des disques), températures eau / huile,
  * rampe de shift lights (cœurs) et compteur kilométrique (temps de fonctionnement).
+ * Les cadrans sont rangés par groupes (option `dials`), sinon automatiquement.
  */
-function mountGauges(body, o, ctx, { has, pickDisks }) {
+function mountGauges(body, o, ctx, { has }) {
   const root = el("div", { class: "sysinfo sys-gauges" });
   if (o.title) root.append(el("div", { class: "widget-title" }, o.title));
-  const top = el("div", { class: "g-top" });
-  const row = el("div", { class: "g-row" });
+  const groups = el("div", { class: "g-groups" });
   const foot = el("div", { class: "g-bottom" });
-  root.append(top, row, foot);
+  root.append(groups, foot);
   body.append(root);
 
   const temps = extTemps(o, ctx, has);
-  let ext = temps.value;
+  const env = { ext: temps.value, src: temps.src };
   const p = {};
+  let dials = [];
   let built = false;
 
   const build = (d) => {
-    if (has("cores")) top.before((p.cores = shiftLights(d.cpu_cores.length)).node);
-    if (has("cpu")) top.append((p.cpu = gauge({ big: true, ticks: [0, 1, 2, 3, 4, 5, 6, 7, 8], minor: 1, red: 0.8125, caption: "×1000 tr/min", label: "CPU" }, "Processeur")).node);
-    if (has("net")) top.append((p.net = gauge({ big: true, ticks: NET_TICKS, minor: 1, caption: "octets/s", label: "RÉSEAU", second: true }, "Réseau")).node);
-    top.classList.toggle("solo", top.children.length === 1);
-    if (!top.children.length) top.remove();
-
-    const small = (spec, name) => {
-      const g = gauge({ minor: 1, ...spec }, name);
-      row.append(g.node);
-      return g;
-    };
-    const big = d.gpus.filter((g) => g.vram_total >= 1024 ** 3);
-    p.gpuList = big.length ? big : d.gpus;
-    const short = (g) => (p.gpuList.length > 1 ? " " + g.name.replace(/^(NVIDIA|AMD|Intel\(R\))\s+(GeForce\s+|Radeon\s+)?/i, "") : "");
-    if (has("ram")) p.ram = small({ ticks: [0, "", 50, "", 100], red: 0.9, caption: "HUILE", label: "PRESSION" }, "Mémoire");
-    if (has("gpu")) p.gpu = p.gpuList.map((g) => small({ ticks: [0, "", 50, "", 100], red: 0.9, caption: "TURBO", label: "BOOST" }, "GPU" + short(g)));
-    if (has("vram")) p.vram = p.gpuList.map((g) => small({ ticks: [0, "", 50, "", 100], red: 0.9, caption: "VOLTS", label: "CHARGE" }, "VRAM" + short(g)));
-    if (has("temps")) {
-      p.tcpu = small({ ticks: ["C", "", "", "", "H"], red: tempPos(85), caption: "EAU", label: "TEMP." }, "CPU °C");
-      p.tgpu = small({ ticks: ["C", "", "", "", "H"], red: tempPos(85), caption: "HUILE", label: "TEMP." }, "GPU °C");
+    if (has("cores")) groups.before((p.cores = shiftLights(d.cpu_cores.length)).node);
+    const catalog = dialCatalog(d, o);
+    const byId = new Map(catalog.map((c) => [c.id, c]));
+    const layout = Array.isArray(o.dials) && o.dials.length ? o.dials : autoGroups(catalog);
+    for (const grp of layout) {
+      const items = (grp.items || []).map((id) => byId.get(id)).filter(Boolean);
+      if (!items.length) continue;
+      const size = DIAL_SIZES.find(([k]) => k === grp.size) || DIAL_SIZES[2];
+      const row = el("div", { class: `g-grp g-${size[0]}`, style: { "--per": size[2] } });
+      for (const c of items) {
+        byId.delete(c.id); // un cadran n'apparaît qu'une fois
+        const g = gauge({ ...c.spec, big: size[0] === "big" }, c.name);
+        row.append(g.node);
+        dials.push({ g, c });
+      }
+      groups.append(row);
     }
-    if (has("disk")) p.disks = pickDisks(d.disks).map((dk) => small({ ticks: ["E", "", "½", "", "F"], redLow: 0.1, caption: "ESSENCE", label: "CARBURANT" }, `Disque ${dk.mount.replace(/[\\/]+$/, "") || dk.name}`));
-    if (!row.children.length) row.remove();
-
     if (has("uptime")) foot.append((p.uptime = odometer("ODO")).node);
     if (has("procs")) foot.append((p.procs = odometer("TRIP")).node);
     if (has("host")) foot.append((p.host = el("div", { class: "g-host" })));
@@ -364,39 +452,11 @@ function mountGauges(body, o, ctx, { has, pickDisks }) {
   const update = (d) => {
     if (!built) build(d);
     p.cores?.set(d.cpu_cores);
-    p.cpu?.set(d.cpu_usage / 100, pctShort(d.cpu_usage), d.cpu_freq_mhz ? `${nf1.format(d.cpu_freq_mhz / 1000)} GHz` : "");
-    if (p.net) {
-      p.net.set(netPos(d.net_rx), fmtBytes(d.net_rx, true), `↑ ${fmtBytes(d.net_tx, true)}`);
-      p.net.setSecond(netPos(d.net_tx));
+    for (const { g, c } of dials) {
+      const [x, lcd, info = "", second] = c.read(d, env);
+      g.set(x, lcd, info);
+      if (second != null) g.setSecond(second);
     }
-    if (p.ram) {
-      const r = (d.mem_used / d.mem_total) * 100;
-      p.ram.set(r / 100, pctShort(r), `${fmtBytes(d.mem_used)} / ${fmtBytes(d.mem_total)}`);
-    }
-    const gpuOf = (i) => d.gpus.find((x) => x.name === p.gpuList[i]?.name);
-    p.gpu?.forEach((g, i) => {
-      const x = gpuOf(i);
-      if (x) g.set((x.usage ?? 0) / 100, x.usage == null ? "—" : pctShort(x.usage), x.fan_rpm ? `${x.fan_rpm} tr/min` : "");
-    });
-    p.vram?.forEach((g, i) => {
-      const x = gpuOf(i);
-      if (x?.vram_total) g.set((x.vram_used ?? 0) / x.vram_total, pctShort(((x.vram_used ?? 0) / x.vram_total) * 100), `${fmtBytes(x.vram_used ?? 0)} / ${fmtBytes(x.vram_total)}`);
-    });
-    if (p.tcpu) {
-      const g = gpuOf(0);
-      const tc = ext.cpu ?? d.cpu_temp;
-      const tg = temps.src === "hwinfo" ? ext.gpu ?? g?.temp : g?.temp ?? ext.gpu;
-      const deg = (t) => (t == null ? "—" : `${Math.round(t)}°`);
-      const why = temps.src === "windows" ? "indisponible" : temps.src === "hwinfo" && !ext.source ? "HWiNFO introuvable" : "";
-      p.tcpu.set(tempPos(tc), deg(tc), tc == null ? why : "");
-      p.tgpu.set(tempPos(tg), deg(tg));
-    }
-    p.disks?.forEach((g, i) => {
-      const dk = pickDisks(d.disks)[i];
-      if (!dk) return;
-      const free = dk.total - dk.used;
-      g.set(free / dk.total, pctShort((free / dk.total) * 100), `${fmtBytes(free)} libres`);
-    });
     if (p.uptime) {
       const s = d.uptime;
       const pad = (n) => String(n).padStart(2, "0");
@@ -407,7 +467,7 @@ function mountGauges(body, o, ctx, { has, pickDisks }) {
   };
 
   return poll(o, ctx, async () => {
-    ext = await temps.read();
+    env.ext = await temps.read();
     const d = await ctx.api.systemInfo();
     if (!ctx.signal.aborted) update(d);
   }, (e) => !built && root.append(el("div", { class: "widget-empty" }, "Infos indisponibles : " + e)));

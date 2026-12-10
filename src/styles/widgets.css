@@ -586,17 +586,20 @@
 /* ---- tableau de bord (brique Système) ---------------------------------- */
 .sys-gauges { gap: 0.55em; }
 .sys-gauges .widget-title { margin-bottom: 0.1em; }
-.g-top, .g-row {
+.g-groups { display: flex; flex-direction: column; gap: 0.5em; flex: 0 1 auto; min-height: 0; overflow: hidden; }
+/* Un groupe : cadrans de même taille, --per par ligne (2 grands, 3 moyens, 4 petits). */
+.g-grp {
+  --per: 4;
   display: flex;
   flex-wrap: wrap;
   justify-content: center;
-  align-content: flex-start;
   gap: 0.4em 0.5em;
   flex: none;
 }
-.g-top .g-dial { flex: 1 1 0; min-width: 0; max-width: 52cqh; }
-.g-top.solo .g-dial { max-width: 58cqh; }
-.g-row .g-dial { flex: 0 1 calc((100% - 1em) / 3); min-width: 0; max-width: 26cqh; }
+.g-grp .g-dial { flex: 0 1 calc((100% - (var(--per) - 1) * 0.5em) / var(--per)); min-width: 0; }
+.g-grp.g-big .g-dial { max-width: 52cqh; }
+.g-grp.g-medium .g-dial { max-width: 34cqh; }
+.g-grp.g-small .g-dial { max-width: 26cqh; }
 .g-dial { display: flex; flex-direction: column; align-items: center; }
 .g-svg {
   display: block;
@@ -620,9 +623,9 @@
 .g-foot .m-label { font-size: 1em; color: var(--muted); overflow: hidden; text-overflow: ellipsis; }
 .g-info { font-weight: 600; }
 .g-info:empty { display: none; }
-.g-row .g-foot { font-size: 0.6em; }
-.g-row .g-info { display: none; }
-@container (min-width: 22em) { .g-row .g-info { display: inline; } }
+.g-grp:not(.g-big) .g-foot { font-size: 0.6em; }
+.g-grp.g-small .g-info { display: none; }
+@container (min-width: 22em) { .g-grp.g-small .g-info { display: inline; } }
 
 .g-halo { fill: none; stroke: var(--accent2); stroke-width: 1.2; opacity: 0.55; filter: drop-shadow(0 0 2px var(--accent2)); }
 .g-red { fill: none; stroke: #e3261c; stroke-width: 7; opacity: 0.9; }

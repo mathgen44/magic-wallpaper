@@ -376,3 +376,25 @@ details summary { cursor: pointer; color: var(--e-muted); margin-top: 6px; }
     repeating-linear-gradient(45deg, #0c0c0c 0 3px, #262626 3px 6px) !important;
   box-shadow: inset 3px 0 0 #e3261c;
 }
+
+/* ---- Organisation des cadrans (brique Système) ---- */
+.dg { display: flex; flex-direction: column; gap: 6px; }
+.dg-group { border: 1px solid var(--e-line); border-radius: var(--e-radius); background: var(--e-panel-2); padding: 6px; display: flex; flex-direction: column; gap: 6px; }
+.dg-head { display: flex; align-items: center; gap: 4px; }
+.dg-num { font-size: 11.5px; font-weight: 600; color: var(--e-muted); white-space: nowrap; }
+.dg-size { flex: 1; min-width: 0; padding: 3px 6px !important; font-size: 12px; }
+.dg-head .btn-icon { width: 24px; height: 24px; flex: none; }
+.dg-head .btn-icon:disabled { opacity: 0.3; }
+.dg-head .danger-text { color: var(--e-danger); }
+.dg-zone { display: flex; flex-wrap: wrap; gap: 4px; min-height: 30px; padding: 4px; border: 1px dashed transparent; border-radius: 6px; align-content: flex-start; }
+.dg-zone.pool { border-color: var(--e-line); }
+.dg-zone.over { border-color: var(--e-accent); background: color-mix(in srgb, var(--e-accent) 10%, transparent); }
+.dg-chip { display: inline-flex; align-items: center; gap: 2px; padding: 3px 4px 3px 9px; border-radius: 999px; background: var(--e-panel); border: 1px solid var(--e-line); font-size: 12px; cursor: grab; user-select: none; }
+.dg-zone.pool .dg-chip { padding-right: 9px; color: var(--e-muted); }
+.dg-chip:hover { border-color: var(--e-accent); }
+.dg-chip.dragging { opacity: 0.4; }
+.dg-x { border: none; background: none; color: var(--e-muted); cursor: pointer; font-size: 14px; line-height: 1; padding: 0 3px; }
+.dg-x:hover { color: var(--e-danger); }
+.dg-empty { font-size: 11.5px; color: var(--e-muted); padding: 3px 2px; }
+.dg-tools { display: flex; gap: 6px; }
+.dg-pool-title { font-size: 11.5px; font-weight: 600; color: var(--e-muted); margin-top: 2px; }
