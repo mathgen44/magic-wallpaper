@@ -12,7 +12,13 @@ export const FONTS = [
   ["Arial, Helvetica, sans-serif", "Arial"],
 ];
 
-const base = { cardOpacity: 0.55, blur: 14, radius: 18, border: 0.08, font: FONTS[0][0], shadow: true };
+/** Habillages : apparence propre des briques (motif des cartes, cadrans…), au-delà des couleurs. */
+export const SKINS = [
+  ["", "Aucun"],
+  ["mustang", "Mustang (carbone et cadrans)"],
+];
+
+const base = { cardOpacity: 0.55, blur: 14, radius: 18, border: 0.08, font: FONTS[0][0], shadow: true, skin: "" };
 
 export const PRESETS = {
   nuit: {
@@ -50,6 +56,12 @@ export const PRESETS = {
     theme: { ...base, fg: "#b8f5c0", muted: "#5c9c66", accent: "#39ff6a", accent2: "#ffd84a", card: "#000000", cardOpacity: 0.65, radius: 2, blur: 0, border: 0.25, font: FONTS[2][0], shadow: false },
     background: { type: "color", color: "#020803" },
   },
+  mustang: {
+    label: "Mustang",
+    // Cartes en fibre de carbone, brique Système en tableau de bord (compte-tours, carburant, pression d'huile…).
+    theme: { ...base, fg: "#f3f1ee", muted: "#a3a6ad", accent: "#e3261c", accent2: "#49b6ff", card: "#161616", cardOpacity: 0.92, blur: 6, radius: 10, border: 0.14, font: FONTS[1][0], skin: "mustang" },
+    background: { type: "gradient", from: "#2a0b0b", to: "#050505", angle: 160 },
+  },
 };
 
 export const DEFAULT_BACKGROUND = {
@@ -79,6 +91,9 @@ export function applyTheme(root, t) {
   s.setProperty("--accent2", t.accent2);
   s.setProperty("--card", hexToRgba(t.card, t.cardOpacity));
   s.setProperty("--card-solid", t.card);
+  s.setProperty("--card-alpha", t.cardOpacity);
+  if (t.skin) root.dataset.skin = t.skin;
+  else delete root.dataset.skin;
   s.setProperty("--track", hexToRgba(t.fg, 0.12));
   s.setProperty("--border", hexToRgba(t.fg, t.border));
   s.setProperty("--blur", `${t.blur}px`);

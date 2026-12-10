@@ -5,7 +5,7 @@ import "../styles/editor.css";
 import { api, isTauri } from "../api.js";
 import { Board } from "../board.js";
 import { defaultConfig, defaultLayout, layoutForScreen, makeWidget, normalize } from "../model.js";
-import { FONTS, PRESETS, presetConfig } from "../themes.js";
+import { FONTS, PRESETS, SKINS, presetConfig } from "../themes.js";
 import { CUSTOM_THEME, PHASES } from "../videobg.js";
 import { WIDGETS, WIDGET_LIST } from "../widgets/index.js";
 import { clamp, clone, el, uid } from "../util.js";
@@ -518,7 +518,7 @@ function themePanel() {
           },
         },
         el("span", { class: "preset-swatch", style: { background: bg } },
-          el("span", { class: "preset-card", style: { background: p.theme.card, color: p.theme.fg } },
+          el("span", { class: `preset-card${p.theme.skin ? ` skin-${p.theme.skin}` : ""}`, style: { background: p.theme.card, color: p.theme.fg } },
             el("span", { class: "preset-dot", style: { background: p.theme.accent } }),
             el("span", { class: "preset-dot", style: { background: p.theme.accent2 } }))),
         el("span", { class: "preset-name" }, p.label),
@@ -539,6 +539,7 @@ function themePanel() {
     { key: "border", label: "Bordure", type: "range", min: 0, max: 0.5, step: 0.01 },
     { key: "shadow", label: "Ombre portée", type: "toggle" },
     { key: "font", label: "Police", type: "select", choices: FONTS },
+    { key: "skin", label: "Habillage", type: "select", choices: SKINS, hint: "Mustang : cartes en fibre de carbone et brique Système en tableau de bord." },
   ];
   const isImg = (b) => b.type === "image";
   const isVid = (b) => b.type === "video" || b.type === "dynamic";

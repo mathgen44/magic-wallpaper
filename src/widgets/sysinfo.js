@@ -1,4 +1,5 @@
 import { el, fmtBytes, fmtPct, fmtUptime } from "../util.js";
+import { gauge, NET_TICKS, netPos, odometer, shiftLights, tempPos } from "./gauges.js";
 
 const SVGNS = "http://www.w3.org/2000/svg";
 const svg = (tag, attrs = {}) => {
@@ -108,7 +109,7 @@ export default {
     { key: "title", label: "Titre", type: "text", default: "Système" },
     { key: "metrics", label: "Informations affichées", type: "checklist", default: ["cpu", "ram", "disk", "net", "uptime"], choices: METRICS },
     { key: "disks", label: "Disques à afficher", type: "text", default: "", hint: "Ex. : C: D:  — vide = tous", showIf: (o) => (o.metrics || []).includes("disk") },
-    { key: "style", label: "Style", type: "select", default: "bars", choices: [["bars", "Barres"], ["rings", "Anneaux"], ["minimal", "Texte compact"]] },
+    { key: "style", label: "Style", type: "select", default: "bars", choices: [["bars", "Barres"], ["rings", "Anneaux"], ["gauges", "Cadrans"], ["minimal", "Texte compact"]], hint: "Avec l'habillage Mustang, les barres et anneaux deviennent des cadrans de tableau de bord." },
     { key: "history", label: "Courbes d'historique (CPU, réseau)", type: "toggle", default: true, showIf: (o) => o.style !== "minimal" },
     { key: "tempSource", label: "Source des températures", type: "select", default: "hwinfo", choices: [["windows", "Windows seul"], ["hwinfo", "HWiNFO"], ["lhm", "LibreHardwareMonitor"]], hint: "Windows n'expose souvent pas la température du processeur. HWiNFO : activez « Shared Memory Support » dans ses réglages (ou cochez « Report value in Gadget » sur les capteurs voulus).", showIf: (o) => (o.metrics || []).includes("temps") },
     { key: "hwinfoCpu", label: "Capteur CPU dans HWiNFO", type: "text", default: "", hint: "Vide = automatique. Ex. : CPU Package, Core Max, ou « Carte mère > CPU »", showIf: (o) => tempSource(o) === "hwinfo" && (o.metrics || []).includes("temps") },
@@ -120,7 +121,9 @@ export default {
     const has = (k) => (o.metrics || []).includes(k);
     const wanted = (o.disks || "").toUpperCase().split(/[\s,;]+/).map((s) => s.replace(/[\\/]+$/, "")).filter(Boolean);
     const pickDisks = (list) => (wanted.length ? list.filter((d) => wanted.includes(d.mount.toUpperCase().replace(/[\\/]+$/, ""))) : list);
-    const kind = o.style;
+    // Habillage Mustang : tableau de bord (sauf en texte compact, gardé pour les petites briques).
+    const kind = o.style === "gauges" || (ctx.skin === "mustang" && o.style !== "minimal") ? "gauges" : o.style;
+    if (kind === "gauges") return mountGauges(body, o, ctx, { has, pickDisks });
     const root = el("div", { class: `sysinfo sys-${kind}` });
     if (o.title) root.append(el("div", { class: "widget-title" }, o.title));
     const grid = el("div", { class: "sys-grid" });
@@ -258,32 +261,154 @@ export default {
       if (parts.host) parts.host.replaceChildren(el("div", { class: "host-name" }, d.host), el("div", { class: "host-os" }, d.os), has("cpu") ? el("div", { class: "host-os" }, d.cpu_brand) : "");
     };
 
-    // Températures d'un outil externe (HWiNFO ou LibreHardwareMonitor).
-    const src = tempSource(o);
-    let ext = { cpu: null, gpu: null };
-    let extAt = 0;
-    const readExt = async () => {
-      if (src === "windows" || !has("temps") || Date.now() - extAt < 2000) return;
-      extAt = Date.now();
-      try {
-        ext = src === "hwinfo" ? await ctx.api.hwinfoTemps(o.hwinfoCpu || "", o.hwinfoGpu || "") : lhmTemps(await ctx.api.httpJson(o.lhmUrl || "http://localhost:8085/data.json", 2));
-      } catch {
-        ext = { cpu: null, gpu: null };
-      }
-    };
-
-    let timer;
-    const tick = async () => {
-      await readExt();
-      try {
-        const d = await ctx.api.systemInfo();
-        if (!ctx.signal.aborted) update(d);
-      } catch (e) {
-        if (!built) grid.replaceChildren(el("div", { class: "widget-empty" }, "Infos indisponibles : " + e));
-      }
-      if (!ctx.signal.aborted) timer = setTimeout(tick, Math.max(1, o.refresh) * 1000);
-    };
-    tick();
-    return { destroy: () => clearTimeout(timer) };
+    const temps = extTemps(o, ctx, has);
+    const src = temps.src;
+    let ext = temps.value;
+    return poll(o, ctx, async () => {
+      ext = await temps.read();
+      const d = await ctx.api.systemInfo();
+      if (!ctx.signal.aborted) update(d);
+    }, (e) => !built && grid.replaceChildren(el("div", { class: "widget-empty" }, "Infos indisponibles : " + e)));
   },
 };
+
+/** Températures d'un outil externe (HWiNFO ou LibreHardwareMonitor), relues au plus toutes les 2 s. */
+function extTemps(o, ctx, has) {
+  const src = tempSource(o);
+  let value = { cpu: null, gpu: null };
+  let at = 0;
+  return {
+    src,
+    value,
+    async read() {
+      if (src === "windows" || !has("temps") || Date.now() - at < 2000) return value;
+      at = Date.now();
+      try {
+        value = src === "hwinfo" ? await ctx.api.hwinfoTemps(o.hwinfoCpu || "", o.hwinfoGpu || "") : lhmTemps(await ctx.api.httpJson(o.lhmUrl || "http://localhost:8085/data.json", 2));
+      } catch {
+        value = { cpu: null, gpu: null };
+      }
+      return value;
+    },
+  };
+}
+
+/** Boucle d'actualisation commune aux deux rendus. */
+function poll(o, ctx, step, onError) {
+  let timer;
+  const tick = async () => {
+    try {
+      await step();
+    } catch (e) {
+      if (!ctx.signal.aborted) onError(e);
+    }
+    if (!ctx.signal.aborted) timer = setTimeout(tick, Math.max(1, o.refresh) * 1000);
+  };
+  tick();
+  return { destroy: () => clearTimeout(timer) };
+}
+
+const nf1 = new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 1 });
+const pctShort = (v) => `${Math.round(v)}%`;
+
+/**
+ * Rendu « tableau de bord » : compte-tours (CPU), compteur de vitesse (réseau),
+ * pression d'huile (RAM), carburant (espace libre des disques), températures eau / huile,
+ * rampe de shift lights (cœurs) et compteur kilométrique (temps de fonctionnement).
+ */
+function mountGauges(body, o, ctx, { has, pickDisks }) {
+  const root = el("div", { class: "sysinfo sys-gauges" });
+  if (o.title) root.append(el("div", { class: "widget-title" }, o.title));
+  const top = el("div", { class: "g-top" });
+  const row = el("div", { class: "g-row" });
+  const foot = el("div", { class: "g-bottom" });
+  root.append(top, row, foot);
+  body.append(root);
+
+  const temps = extTemps(o, ctx, has);
+  let ext = temps.value;
+  const p = {};
+  let built = false;
+
+  const build = (d) => {
+    if (has("cores")) top.before((p.cores = shiftLights(d.cpu_cores.length)).node);
+    if (has("cpu")) top.append((p.cpu = gauge({ big: true, ticks: [0, 1, 2, 3, 4, 5, 6, 7, 8], minor: 1, red: 0.8125, caption: "×1000 tr/min", label: "CPU" }, "Processeur")).node);
+    if (has("net")) top.append((p.net = gauge({ big: true, ticks: NET_TICKS, minor: 1, caption: "octets/s", label: "RÉSEAU", second: true }, "Réseau")).node);
+    top.classList.toggle("solo", top.children.length === 1);
+    if (!top.children.length) top.remove();
+
+    const small = (spec, name) => {
+      const g = gauge({ minor: 1, ...spec }, name);
+      row.append(g.node);
+      return g;
+    };
+    const big = d.gpus.filter((g) => g.vram_total >= 1024 ** 3);
+    p.gpuList = big.length ? big : d.gpus;
+    const short = (g) => (p.gpuList.length > 1 ? " " + g.name.replace(/^(NVIDIA|AMD|Intel\(R\))\s+(GeForce\s+|Radeon\s+)?/i, "") : "");
+    if (has("ram")) p.ram = small({ ticks: [0, "", 50, "", 100], red: 0.9, caption: "HUILE", label: "PRESSION" }, "Mémoire");
+    if (has("gpu")) p.gpu = p.gpuList.map((g) => small({ ticks: [0, "", 50, "", 100], red: 0.9, caption: "TURBO", label: "BOOST" }, "GPU" + short(g)));
+    if (has("vram")) p.vram = p.gpuList.map((g) => small({ ticks: [0, "", 50, "", 100], red: 0.9, caption: "VOLTS", label: "CHARGE" }, "VRAM" + short(g)));
+    if (has("temps")) {
+      p.tcpu = small({ ticks: ["C", "", "", "", "H"], red: tempPos(85), caption: "EAU", label: "TEMP." }, "CPU °C");
+      p.tgpu = small({ ticks: ["C", "", "", "", "H"], red: tempPos(85), caption: "HUILE", label: "TEMP." }, "GPU °C");
+    }
+    if (has("disk")) p.disks = pickDisks(d.disks).map((dk) => small({ ticks: ["E", "", "½", "", "F"], redLow: 0.1, caption: "ESSENCE", label: "CARBURANT" }, `Disque ${dk.mount.replace(/[\\/]+$/, "") || dk.name}`));
+    if (!row.children.length) row.remove();
+
+    if (has("uptime")) foot.append((p.uptime = odometer("ODO")).node);
+    if (has("procs")) foot.append((p.procs = odometer("TRIP")).node);
+    if (has("host")) foot.append((p.host = el("div", { class: "g-host" })));
+    built = true;
+  };
+
+  const update = (d) => {
+    if (!built) build(d);
+    p.cores?.set(d.cpu_cores);
+    p.cpu?.set(d.cpu_usage / 100, pctShort(d.cpu_usage), d.cpu_freq_mhz ? `${nf1.format(d.cpu_freq_mhz / 1000)} GHz` : "");
+    if (p.net) {
+      p.net.set(netPos(d.net_rx), fmtBytes(d.net_rx, true), `↑ ${fmtBytes(d.net_tx, true)}`);
+      p.net.setSecond(netPos(d.net_tx));
+    }
+    if (p.ram) {
+      const r = (d.mem_used / d.mem_total) * 100;
+      p.ram.set(r / 100, pctShort(r), `${fmtBytes(d.mem_used)} / ${fmtBytes(d.mem_total)}`);
+    }
+    const gpuOf = (i) => d.gpus.find((x) => x.name === p.gpuList[i]?.name);
+    p.gpu?.forEach((g, i) => {
+      const x = gpuOf(i);
+      if (x) g.set((x.usage ?? 0) / 100, x.usage == null ? "—" : pctShort(x.usage), x.fan_rpm ? `${x.fan_rpm} tr/min` : "");
+    });
+    p.vram?.forEach((g, i) => {
+      const x = gpuOf(i);
+      if (x?.vram_total) g.set((x.vram_used ?? 0) / x.vram_total, pctShort(((x.vram_used ?? 0) / x.vram_total) * 100), `${fmtBytes(x.vram_used ?? 0)} / ${fmtBytes(x.vram_total)}`);
+    });
+    if (p.tcpu) {
+      const g = gpuOf(0);
+      const tc = ext.cpu ?? d.cpu_temp;
+      const tg = temps.src === "hwinfo" ? ext.gpu ?? g?.temp : g?.temp ?? ext.gpu;
+      const deg = (t) => (t == null ? "—" : `${Math.round(t)}°`);
+      const why = temps.src === "windows" ? "indisponible" : temps.src === "hwinfo" && !ext.source ? "HWiNFO introuvable" : "";
+      p.tcpu.set(tempPos(tc), deg(tc), tc == null ? why : "");
+      p.tgpu.set(tempPos(tg), deg(tg));
+    }
+    p.disks?.forEach((g, i) => {
+      const dk = pickDisks(d.disks)[i];
+      if (!dk) return;
+      const free = dk.total - dk.used;
+      g.set(free / dk.total, pctShort((free / dk.total) * 100), `${fmtBytes(free)} libres`);
+    });
+    if (p.uptime) {
+      const s = d.uptime;
+      const pad = (n) => String(n).padStart(2, "0");
+      p.uptime.set(`${String(Math.floor(s / 86400)).padStart(3, "0")}j ${pad(Math.floor((s % 86400) / 3600))}h ${pad(Math.floor((s % 3600) / 60))}m`);
+    }
+    p.procs?.set(String(d.processes).padStart(4, "0"));
+    if (p.host) p.host.replaceChildren(el("span", { class: "g-host-name" }, d.host), el("span", { class: "g-host-os" }, d.os));
+  };
+
+  return poll(o, ctx, async () => {
+    ext = await temps.read();
+    const d = await ctx.api.systemInfo();
+    if (!ctx.signal.aborted) update(d);
+  }, (e) => !built && root.append(el("div", { class: "widget-empty" }, "Infos indisponibles : " + e)));
+}

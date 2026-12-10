@@ -515,3 +515,201 @@
 .lc-grid.covers .lc-name { -webkit-line-clamp: 1; }
 .lc-cover-icon { display: grid; place-items: center; background: color-mix(in srgb, var(--c) 18%, color-mix(in srgb, var(--fg) 6%, transparent)); }
 .lc-empty { color: var(--muted); font-size: 0.8em; padding: 0.5em 0; }
+
+/* ==========================================================================
+   Habillage « Mustang » (theme.skin = "mustang", posé en data-skin sur .board) :
+   cartes en fibre de carbone vernie, double bande de course, brique Système
+   en tableau de bord (cadrans dessinés par widgets/gauges.js).
+   ========================================================================== */
+.board {
+  /* Tissage sergé 2×2 de fibre de carbone : chaque mèche est ombrée dans son sens (diagonales en escalier). */
+  --carbon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16'%3E%3Cdefs%3E%3ClinearGradient id='h' x2='0' y2='1'%3E%3Cstop offset='0' stop-color='%230d0d0d'/%3E%3Cstop offset='.5' stop-color='%232f2f2f'/%3E%3Cstop offset='1' stop-color='%230d0d0d'/%3E%3C/linearGradient%3E%3ClinearGradient id='v'%3E%3Cstop offset='0' stop-color='%23090909'/%3E%3Cstop offset='.5' stop-color='%231f1f1f'/%3E%3Cstop offset='1' stop-color='%23090909'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect x='0' y='0' width='4' height='4' fill='url(%23v)'/%3E%3Crect x='4' y='0' width='4' height='4' fill='url(%23v)'/%3E%3Crect x='8' y='0' width='4' height='4' fill='url(%23h)'/%3E%3Crect x='12' y='0' width='4' height='4' fill='url(%23h)'/%3E%3Crect x='0' y='4' width='4' height='4' fill='url(%23h)'/%3E%3Crect x='4' y='4' width='4' height='4' fill='url(%23v)'/%3E%3Crect x='8' y='4' width='4' height='4' fill='url(%23v)'/%3E%3Crect x='12' y='4' width='4' height='4' fill='url(%23h)'/%3E%3Crect x='0' y='8' width='4' height='4' fill='url(%23h)'/%3E%3Crect x='4' y='8' width='4' height='4' fill='url(%23h)'/%3E%3Crect x='8' y='8' width='4' height='4' fill='url(%23v)'/%3E%3Crect x='12' y='8' width='4' height='4' fill='url(%23v)'/%3E%3Crect x='0' y='12' width='4' height='4' fill='url(%23v)'/%3E%3Crect x='4' y='12' width='4' height='4' fill='url(%23h)'/%3E%3Crect x='8' y='12' width='4' height='4' fill='url(%23h)'/%3E%3Crect x='12' y='12' width='4' height='4' fill='url(%23v)'/%3E%3C/svg%3E");
+}
+.board[data-skin="mustang"] .card {
+  background: transparent;
+  border: 1px solid color-mix(in srgb, var(--fg) 14%, transparent);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.14),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.6),
+    var(--shadow);
+}
+/* Le carbone suit l'opacité des cartes réglée dans le thème. */
+.board[data-skin="mustang"] .card::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  opacity: var(--card-alpha, 0.9);
+  background:
+    linear-gradient(118deg, rgba(255, 255, 255, 0.10) 0%, rgba(255, 255, 255, 0.02) 28%, transparent 46%, transparent 70%, rgba(255, 255, 255, 0.05) 100%),
+    radial-gradient(120% 80% at 50% -10%, rgba(255, 255, 255, 0.06), transparent 60%),
+    var(--carbon) 0 0 / calc(12px * var(--ui)) calc(12px * var(--ui)),
+    #0b0b0b;
+  pointer-events: none;
+}
+/* Double bande de course, dans l'angle supérieur droit. */
+.board[data-skin="mustang"] .card::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  right: 1.1em;
+  width: 1.1em;
+  height: 2.6em;
+  background: linear-gradient(90deg, var(--w-accent) 0 38%, transparent 38% 62%, var(--w-accent) 62%);
+  clip-path: polygon(0 0, 100% 0, 100% 100%, 0 70%);
+  opacity: 0.9;
+  pointer-events: none;
+}
+.board[data-skin="mustang"] .cell.no-card .card::before,
+.board[data-skin="mustang"] .cell.no-card .card::after { display: none; }
+.board[data-skin="mustang"] .cell[data-type="carousel"] .card::after { display: none; }
+.board[data-skin="mustang"] .widget-title {
+  color: var(--fg);
+  font-style: italic;
+  letter-spacing: 0.2em;
+  padding-right: 2.4em;
+}
+.board[data-skin="mustang"] .widget-title::before {
+  content: "";
+  display: inline-block;
+  width: 0.9em;
+  height: 0.28em;
+  margin-right: 0.55em;
+  vertical-align: 0.2em;
+  background: var(--w-accent);
+  transform: skewX(-24deg);
+}
+/* Barres façon voyants : dégradé vers le rouge. */
+.board[data-skin="mustang"] .bar-fill {
+  background: linear-gradient(90deg, var(--accent2), var(--w-accent));
+}
+
+/* ---- tableau de bord (brique Système) ---------------------------------- */
+.sys-gauges { gap: 0.55em; }
+.sys-gauges .widget-title { margin-bottom: 0.1em; }
+.g-top, .g-row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-content: flex-start;
+  gap: 0.4em 0.5em;
+  flex: none;
+}
+.g-top .g-dial { flex: 1 1 0; min-width: 0; max-width: 52cqh; }
+.g-top.solo .g-dial { max-width: 58cqh; }
+.g-row .g-dial { flex: 0 1 calc((100% - 1em) / 3); min-width: 0; max-width: 26cqh; }
+.g-dial { display: flex; flex-direction: column; align-items: center; }
+.g-svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 1;
+  overflow: visible;
+  filter: drop-shadow(0 0.25em 0.5em rgba(0, 0, 0, 0.55));
+}
+.g-foot {
+  display: flex;
+  gap: 0.4em;
+  justify-content: center;
+  align-items: baseline;
+  max-width: 100%;
+  margin-top: 0.15em;
+  font-size: 0.72em;
+  white-space: nowrap;
+  overflow: hidden;
+}
+.g-foot .m-label { font-size: 1em; color: var(--muted); overflow: hidden; text-overflow: ellipsis; }
+.g-info { font-weight: 600; }
+.g-info:empty { display: none; }
+.g-row .g-foot { font-size: 0.6em; }
+.g-row .g-info { display: none; }
+@container (min-width: 22em) { .g-row .g-info { display: inline; } }
+
+.g-halo { fill: none; stroke: var(--accent2); stroke-width: 1.2; opacity: 0.55; filter: drop-shadow(0 0 2px var(--accent2)); }
+.g-red { fill: none; stroke: #e3261c; stroke-width: 7; opacity: 0.9; }
+.g-tick { stroke: #e9ecf2; stroke-width: 1.1; opacity: 0.75; }
+.g-tick.major { stroke-width: 2.6; opacity: 1; }
+.g-tick.hot { stroke: #ff4a3d; }
+.g-num {
+  fill: #f2f4f8;
+  font: italic 600 17px var(--font);
+  text-anchor: middle;
+  dominant-baseline: central;
+  filter: drop-shadow(0 0 1.5px color-mix(in srgb, var(--accent2) 80%, transparent));
+}
+.g-num.small { font-size: 15px; font-weight: 700; }
+.g-num.hot { fill: #ff4a3d; filter: none; }
+.g-cap { fill: #9da2ab; font: 600 10px var(--font); letter-spacing: 0.12em; text-anchor: middle; }
+.g-label { fill: #d6d9df; font: italic 700 11.5px var(--font); letter-spacing: 0.22em; text-anchor: middle; }
+.g-lcd-bg { fill: #04080c; stroke: color-mix(in srgb, var(--accent2) 45%, #222); stroke-width: 0.8; }
+.g-lcd {
+  fill: var(--accent2);
+  font: 600 14px "Cascadia Code", Consolas, monospace;
+  text-anchor: middle;
+  filter: drop-shadow(0 0 2px var(--accent2));
+}
+.g-lcd.small { fill: #f2f4f8; font: 700 19px var(--font); filter: none; }
+.g-needle {
+  fill: var(--w-accent);
+  transform-box: view-box;
+  transform-origin: 100px 100px;
+  transition: transform 0.9s cubic-bezier(0.34, 1.45, 0.5, 1); /* léger rebond, comme une vraie aiguille */
+  filter: drop-shadow(0 0 3px var(--w-accent));
+}
+.g-needle.ghost { fill: var(--accent2); opacity: 0.6; filter: drop-shadow(0 0 2px var(--accent2)); }
+.g-svg.alarm .g-lcd { fill: #ff4a3d; filter: drop-shadow(0 0 3px #ff4a3d); animation: g-blink 0.8s steps(2, jump-none) infinite; }
+.g-svg.alarm .g-lcd-bg { stroke: #ff4a3d; }
+@keyframes g-blink { 50% { opacity: 0.35; } }
+
+/* Shift lights : une diode par cœur. */
+.shift-lights { display: flex; justify-content: center; gap: 0.3em; flex: none; }
+.sl-led {
+  width: 0.62em;
+  height: 0.62em;
+  border-radius: 50%;
+  background: #1c1c1c;
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.8), 0 0 0 1px rgba(255, 255, 255, 0.06);
+  transition: background 0.3s, box-shadow 0.3s;
+}
+.sl-led[data-lvl="1"] { background: #3ee06a; box-shadow: 0 0 0.5em #3ee06a; }
+.sl-led[data-lvl="2"] { background: #ffb02e; box-shadow: 0 0 0.5em #ffb02e; }
+.sl-led[data-lvl="3"] { background: #ff3b30; box-shadow: 0 0 0.6em #ff3b30; }
+
+/* Compteur kilométrique à rouleaux, infos machine en afficheur LCD. */
+.g-bottom { display: flex; flex-wrap: wrap; gap: 0.4em 0.8em; justify-content: center; align-items: center; margin-top: auto; flex: none; }
+.g-bottom:empty { display: none; }
+.odo { display: flex; align-items: center; gap: 0.45em; font-size: 0.72em; }
+.odo-k { color: var(--muted); font-style: italic; font-weight: 700; letter-spacing: 0.15em; }
+.odo-drums {
+  display: inline-flex;
+  padding: 0.12em;
+  border-radius: 0.25em;
+  background: #000;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.12);
+}
+.odo-d, .odo-u {
+  display: inline-block;
+  min-width: 0.85em;
+  padding: 0.05em 0.05em;
+  text-align: center;
+  font: 600 1em "Cascadia Code", Consolas, monospace;
+  color: #f4f4f4;
+  background: linear-gradient(#000, #2a2a2a 30%, #1a1a1a 70%, #000);
+  border-right: 1px solid #000;
+}
+.odo-u { color: var(--w-accent); min-width: 0.7em; }
+.odo-gap { width: 0.25em; }
+.g-host {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  max-width: 100%;
+  padding: 0.25em 0.7em;
+  border-radius: 0.3em;
+  background: #04080c;
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent2) 40%, #222);
+  color: var(--accent2);
+  font: 0.62em "Cascadia Code", Consolas, monospace;
+  text-shadow: 0 0 4px var(--accent2);
+  white-space: nowrap;
+}
+.g-host-os { opacity: 0.75; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }

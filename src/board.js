@@ -66,7 +66,8 @@ export class Board {
       rec.cell.style.opacity = st.opacity ?? 1;
       rec.cell.dataset.type = w.type;
 
-      const key = w.type + JSON.stringify(w.options);
+      // L'habillage change le rendu de certaines briques (cadrans) : on les remonte s'il change.
+      const key = w.type + (cfg.theme.skin || "") + JSON.stringify(w.options);
       if (key !== rec.key) {
         rec.key = key;
         this.mount(rec, w);
@@ -98,7 +99,7 @@ export class Board {
     const def = WIDGETS[w.type];
     rec.ctrl = new AbortController();
     try {
-      rec.inst = def.mount(rec.body, w.options, { api, editing: this.editing, signal: rec.ctrl.signal });
+      rec.inst = def.mount(rec.body, w.options, { api, editing: this.editing, signal: rec.ctrl.signal, skin: this.cfg.theme.skin || "" });
     } catch (e) {
       console.error(e);
       rec.body.replaceChildren(el("div", { class: "widget-empty" }, `Erreur dans « ${def.name} » : ${e.message}`));

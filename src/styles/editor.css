@@ -369,3 +369,10 @@ details summary { cursor: pointer; color: var(--e-muted); margin-top: 6px; }
 .lf-add { display: flex; flex-direction: column; gap: 6px; }
 .lf-add-row { display: flex; gap: 6px; }
 .lf-add-row select { flex: 1; }
+/* Aperçu de l'habillage Mustang dans la liste des thèmes : carbone + bande rouge. */
+.preset-card.skin-mustang {
+  background:
+    linear-gradient(118deg, rgba(255, 255, 255, 0.12), transparent 45%),
+    repeating-linear-gradient(45deg, #0c0c0c 0 3px, #262626 3px 6px) !important;
+  box-shadow: inset 3px 0 0 #e3261c;
+}
